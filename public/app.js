@@ -311,7 +311,9 @@
     verifierModal.classList.add('hidden');
   });
 
-  runModalVerifyBtn.addEventListener('click', async () => {
+  const verifierFileInput = document.getElementById('verifier-file-input');
+
+  async function verifyModalJson() {
     modalVerifyChecks.innerHTML = '';
     modalVerifyStatus.textContent = 'Verifying...';
     try {
@@ -330,6 +332,23 @@
     } catch (err) {
       modalVerifyStatus.className = 'text-xs font-mono font-semibold text-red-700';
       modalVerifyStatus.textContent = 'Invalid JSON: ' + err.message;
+    }
+  }
+
+  runModalVerifyBtn.addEventListener('click', verifyModalJson);
+
+  verifierFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      verifierJsonInput.value = text;
+      await verifyModalJson();
+    } catch (err) {
+      modalVerifyStatus.className = 'text-xs font-mono font-semibold text-red-700';
+      modalVerifyStatus.textContent = 'Could not read file: ' + err.message;
+    } finally {
+      verifierFileInput.value = '';
     }
   });
 

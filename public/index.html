@@ -257,9 +257,15 @@
         class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
       ></textarea>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <button id="run-modal-verify-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
-          Verify Receipt
-        </button>
+        <div class="flex items-center gap-2">
+          <label class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 transition cursor-pointer">
+            Upload .json File
+            <input id="verifier-file-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="run-modal-verify-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
+            Verify Receipt
+          </button>
+        </div>
         <span id="modal-verify-status" class="text-xs font-mono"></span>
       </div>
       <div id="modal-verify-checks" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
