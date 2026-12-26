@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DomainSnapshot — Verifiable RDAP Domain Proofs via Primus zkTLS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            forest: {
+              950: '#071a14',
+              900: '#0c2920',
+              800: '#123d30',
+              600: '#059669',
+              500: '#10b981',
+              100: '#d1fae5',
+              50: '#ecfdf5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-emerald-100 selection:text-emerald-950">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-forest-900 text-emerald-400 flex items-center justify-center font-mono font-bold text-sm shadow-sm">
+          DS
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold tracking-tight text-slate-900 text-base">DomainSnapshot</span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Primus zkTLS v0.3.9
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Cryptographic RDAP proofs for domain buyers</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span id="sdk-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+          <span class="w-2 h-2 rounded-full bg-slate-400" id="sdk-status-dot"></span>
+          <span id="sdk-status-text">Checking SDK...</span>
+        </span>
+        <button id="open-verifier-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-forest-900 text-white hover:bg-forest-800 transition cursor-pointer">
+          Verify JSON
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <!-- Hero + Problem Statement -->
+    <section class="bg-forest-950 text-white rounded-2xl p-6 sm:p-8 shadow-sm border border-forest-800 relative overflow-hidden">
+      <div class="max-w-3xl space-y-3 relative z-10">
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-forest-900 border border-forest-800 text-emerald-300 text-xs font-mono uppercase tracking-wider">
+          RDAP Registry Attestation
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+          Stop trusting domain screenshots.<br />
+          <span class="text-emerald-400">Verify RDAP at the TLS layer.</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+          Enter any domain to resolve its authoritative IANA RDAP registry and generate a portable proof of its
+          <strong class="text-white font-medium">registrar</strong>, <strong class="text-white font-medium">expiry date</strong>, and <strong class="text-white font-medium">nameservers</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- Explicit Trust Boundary / Limitation Banner -->
+    <section class="bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-5 flex items-start gap-3.5">
+      <div class="shrink-0 w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs mt-0.5">
+        !
+      </div>
+      <div class="text-xs sm:text-sm text-amber-950 space-y-1">
+        <p class="font-semibold">Scope &amp; Trust Boundary: Does Not Prove Seller Ownership</p>
+        <p class="text-amber-900 leading-relaxed">
+          DomainSnapshot proves what the authoritative RDAP server reported for a domain's registrar, expiry date, and nameservers at a specific UTC timestamp.
+          <strong>It does not prove that the seller owns or controls the domain</strong> — public RDAP records redact registrant PII, and anyone can query a public RDAP endpoint. Pair this proof with a DNS TXT ownership challenge or escrow before paying.
+        </p>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Column: Step 1 & Step 2 -->
+      <div class="lg:col-span-5 space-y-6">
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-700">Step 1 · Target Domain</span>
+            <span class="text-xs text-slate-400">RFC 9083</span>
+          </div>
+
+          <form id="domain-form" class="space-y-3">
+            <label for="domain-input" class="block text-sm font-medium text-slate-700">
+              Domain Name
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="domain-input"
+                type="text"
+                placeholder="e.g. example.com"
+                autocomplete="off"
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+              <button
+                id="preview-btn"
+                type="submit"
+                class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                Inspect Live RDAP
+              </button>
+              <button
+                id="attest-btn"
+                type="button"
+                class="w-full px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Attest with Primus
+              </button>
+            </div>
+          </form>
+
+          <div id="action-error" class="hidden rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800 font-medium"></div>
+          <div id="action-info" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700"></div>
+          <div id="attest-progress" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+            <div class="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500">Live Attestation Progress</div>
+            <ul id="attest-progress-list" class="space-y-1.5 text-xs"></ul>
+          </div>
+        </section>
+
+        <!-- How Verification Works -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-3">
+          <h2 class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-500">Pipeline &amp; Security Controls</h2>
+          <ul class="space-y-2.5 text-xs text-slate-600">
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold text-emerald-600">01</span>
+              <span><strong>SSRF Guard:</strong> Rejects IPs, ports, paths, and internal hostnames before any outbound fetch.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold text-emerald-600">02</span>
+              <span><strong>Canonical RDAP:</strong> Resolves direct 200 OK registry URLs via IANA DNS bootstrap to avoid 302 redirect failures.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold text-emerald-600">03</span>
+              <span><strong>Primus zkTLS:</strong> Binds <code class="font-mono bg-slate-100 px-1 rounded">$.ldhName</code>, <code class="font-mono bg-slate-100 px-1 rounded">$.entities</code>, <code class="font-mono bg-slate-100 px-1 rounded">$.events</code>, and <code class="font-mono bg-slate-100 px-1 rounded">$.nameservers</code> with SHA-256 digest.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-mono font-bold text-emerald-600">04</span>
+              <span><strong>Fail-Closed Verifier:</strong> 9-point check recovers ECDSA signer <code class="font-mono bg-slate-100 px-1 rounded">0x5Ed3...C14d</code> and rejects any tampered byte.</span>
+            </li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Right Column: Step 2 & Step 3 Snapshot Output -->
+      <div class="lg:col-span-7 space-y-6">
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-emerald-700">Step 2 · RDAP Snapshot</span>
+            <span id="snapshot-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+              Awaiting lookup
+            </span>
+          </div>
+
+          <div id="empty-state" class="py-12 text-center space-y-2">
+            <p class="text-sm font-medium text-slate-700">No domain inspected yet</p>
+            <p class="text-xs text-slate-500">Click <strong>Inspect Live RDAP</strong> to query the authoritative registry.</p>
+          </div>
+
+          <div id="snapshot-view" class="hidden space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-mono uppercase text-slate-500">Domain (ldhName)</div>
+                <div id="snap-domain" class="mt-1 text-base font-mono font-semibold text-slate-900 break-all">—</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-mono uppercase text-slate-500">Expiry Date</div>
+                <div id="snap-expiry" class="mt-1 text-base font-mono font-semibold text-slate-900">—</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 sm:col-span-2">
+                <div class="text-[11px] font-mono uppercase text-slate-500">Registrar</div>
+                <div id="snap-registrar" class="mt-1 text-sm font-semibold text-slate-900">—</div>
+                <div id="snap-registrar-id" class="text-xs font-mono text-slate-500 mt-0.5"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-[11px] font-mono uppercase text-slate-500 mb-2">Nameservers</div>
+              <div id="snap-nameservers" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-xs">
+              <div>
+                <span class="text-slate-500">Authoritative RDAP URL:</span>
+                <div id="snap-rdap-url" class="font-mono text-slate-700 break-all mt-0.5">—</div>
+              </div>
+              <div>
+                <span class="text-slate-500">Snapshot SHA-256 Digest:</span>
+                <div id="snap-digest" class="font-mono text-slate-700 break-all mt-0.5">—</div>
+              </div>
+            </div>
+
+            <div id="receipt-actions" class="hidden flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
+              <button id="download-json-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-forest-900 text-white hover:bg-forest-800 transition cursor-pointer">
+                Download Signed Receipt (.json)
+              </button>
+              <button id="verify-active-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">
+                Run 9-Point Verification
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9-Point Verification Result -->
+        <section id="verification-panel" class="hidden bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono font-semibold uppercase tracking-wider text-slate-500">Step 3 · 9-Point Cryptographic Audit</span>
+            <span id="verify-summary-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold"></span>
+          </div>
+          <div id="verify-checks-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Verify JSON Modal -->
+  <div id="verifier-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Verify DomainSnapshot Receipt JSON</h3>
+          <p class="text-xs text-slate-500">Runs 9-point ECDSA &amp; SHA-256 digest verification (fail-closed).</p>
+        </div>
+        <button id="close-verifier-btn" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <textarea
+        id="verifier-json-input"
+        rows="10"
+        placeholder='Paste a signed DomainSnapshot receipt JSON here...'
+        class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+      ></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button id="run-modal-verify-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
+          Verify Receipt
+        </button>
+        <span id="modal-verify-status" class="text-xs font-mono"></span>
+      </div>
+      <div id="modal-verify-checks" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
